@@ -1,7 +1,12 @@
-import { useState } from 'react'
+
+import { useState, useEffect } from 'react'
+import axios from 'axios'
 import './App.css'
 import StudentForm from './components/StudentForm.jsx'
 import StudentList from './components/StudentList.jsx'
+
+const API_URL = 'http://localhost:5000/api/students'
+
 function App() {
   const [students, setStudents] = useState([])
   const [search, setSearch] = useState('')
@@ -15,11 +20,26 @@ function App() {
     year: ''
   })
 
+  // Fetch students from MySQL through backend
+  const fetchStudents = async () => {
+    try {
+      const response = await axios.get(`${API_URL}/`)
+      setStudents(response.data)
+    } catch (error) {
+      console.error('Error fetching students:', error)
+      alert('Unable to load students. Please check backend server.')
+    }
+  }
+
+  useEffect(() => {
+    fetchStudents()
+  }, [])
+
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value })
   }
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
 
     if (!form.name.trim() || !form.email.trim() ||
@@ -38,24 +58,29 @@ function App() {
       return
     }
 
-    if (editingId) {
-      setStudents(students.map(student =>
-        student.id === editingId
-          ? { ...form, id: editingId }
-          : student
-      ))
-      setEditingId(null)
-    } else {
-      setStudents([...students, { ...form, id: Date.now() }])
-    }
+    try {
+      if (editingId !== null) {
+        await axios.put(`${API_URL}/${editingId}`, form)
+        alert('Student updated successfully!')
+        setEditingId(null)
+      } else {
+        await axios.post(`${API_URL}/register`, form)
+        alert('Student registered successfully!')
+      }
 
-    setForm({
-      name: '',
-      email: '',
-      phone: '',
-      course: '',
-      year: ''
-    })
+      setForm({
+        name: '',
+        email: '',
+        phone: '',
+        course: '',
+        year: ''
+      })
+
+      fetchStudents()
+    } catch (error) {
+      console.error('Error saving student:', error)
+      alert(error.response?.data?.message || 'Something went wrong!')
+    }
   }
 
   const handleEdit = (student) => {
@@ -69,9 +94,16 @@ function App() {
     setEditingId(student.id)
   }
 
-  const handleDelete = (id) => {
+  const handleDelete = async (id) => {
     if (window.confirm('Are you sure you want to delete this student?')) {
-      setStudents(students.filter(student => student.id !== id))
+      try {
+        await axios.delete(`${API_URL}/${id}`)
+        alert('Student deleted successfully!')
+        fetchStudents()
+      } catch (error) {
+        console.error('Error deleting student:', error)
+        alert('Unable to delete student!')
+      }
     }
   }
 
@@ -89,20 +121,20 @@ function App() {
 
       <main className="container">
         <StudentForm
-  form={form}
-  handleChange={handleChange}
-  handleSubmit={handleSubmit}
-  editingId={editingId}
-/>
+          form={form}
+          handleChange={handleChange}
+          handleSubmit={handleSubmit}
+          editingId={editingId}
+        />
 
         <StudentList
-  students={students}
-  filteredStudents={filteredStudents}
-  search={search}
-  setSearch={setSearch}
-  handleEdit={handleEdit}
-  handleDelete={handleDelete}
-/>
+          students={students}
+          filteredStudents={filteredStudents}
+          search={search}
+          setSearch={setSearch}
+          handleEdit={handleEdit}
+          handleDelete={handleDelete}
+        />
       </main>
     </div>
   )
